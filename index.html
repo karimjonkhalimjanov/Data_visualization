@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DataLens — Visualize Your Data</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0d0f14;
+  --bg2: #13161d;
+  --bg3: #1a1d27;
+  --bg4: #21253200;
+  --panel: #1e2130;
+  --panel2: #252a3a;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.13);
+  --text: #e8eaf0;
+  --text2: #8b90a4;
+  --text3: #5a5f72;
+  --accent: #4f7cff;
+  --accent2: #7c5cff;
+  --accent-dim: rgba(79,124,255,0.12);
+  --success: #22c97c;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+  --r: 10px;
+  --r2: 14px;
+  --r3: 20px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  --font: 'Inter', system-ui, sans-serif;
+  --mono: 'DM Mono', monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.6;
+  font-size: 15px;
+  overflow-x: hidden;
+}
+
+/* ── NAV ── */
+nav {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(13,15,20,0.85);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 2rem;
+  height: 60px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.nav-logo {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 17px; font-weight: 600; letter-spacing: -0.02em;
+  color: var(--text);
+  text-decoration: none;
+}
+.nav-logo .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+.nav-pill {
+  display: flex; gap: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 30px;
+  padding: 4px;
+}
+.nav-btn {
+  padding: 5px 14px; border-radius: 24px; font-size: 13px;
+  cursor: pointer; border: none; background: transparent;
+  color: var(--text2); transition: all .15s; font-family: var(--font);
+}
+.nav-btn:hover { color: var(--text); }
+.nav-btn.active { background: var(--accent); color: #fff; font-weight: 500; }
+
+/* ── HERO ── */
+.hero {
+  text-align: center;
+  padding: 5rem 2rem 4rem;
+  position: relative;
+  overflow: hidden;
+}
+.hero::before {
+  content: '';
+  position: absolute; top: -120px; left: 50%; transform: translateX(-50%);
+  width: 700px; height: 400px;
+  background: radial-gradient(ellipse, rgba(79,124,255,0.15) 0%, transparent 70%);
+  pointer-events: none;
+}
+.hero-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--accent-dim); border: 1px solid rgba(79,124,255,0.3);
+  border-radius: 30px; padding: 5px 14px;
+  font-size: 12px; font-weight: 500; color: var(--accent);
+  margin-bottom: 1.5rem; letter-spacing: .04em; text-transform: uppercase;
+}
+.hero h1 {
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  font-weight: 600; letter-spacing: -0.04em;
+  line-height: 1.1; margin-bottom: 1.2rem;
+  background: linear-gradient(135deg, #e8eaf0 30%, #6b90ff);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.hero p {
+  max-width: 520px; margin: 0 auto 2.5rem;
+  color: var(--text2); font-size: 16px; line-height: 1.7;
+}
+.hero-cta {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--accent); color: #fff;
+  border: none; border-radius: var(--r3);
+  padding: 12px 28px; font-size: 15px; font-weight: 500;
+  cursor: pointer; font-family: var(--font);
+  transition: all .15s; box-shadow: 0 0 24px rgba(79,124,255,0.35);
+}
+.hero-cta:hover { transform: translateY(-1px); box-shadow: 0 0 32px rgba(79,124,255,0.5); }
+.hero-cta svg { width: 18px; height: 18px; }
+
+/* ── FEATURES STRIP ── */
+.features {
+  display: flex; flex-wrap: wrap; justify-content: center;
+  gap: 1px; background: var(--border);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.feat {
+  background: var(--bg);
+  flex: 1; min-width: 160px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 1.1rem 1.5rem;
+  font-size: 13px; color: var(--text2);
+}
+.feat-icon { font-size: 20px; flex-shrink: 0; }
+
+/* ── MAIN APP ── */
+#app-section { padding: 3rem 1.5rem; }
+.app-wrap {
+  max-width: 1100px; margin: 0 auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+/* App toolbar */
+.app-toolbar {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  padding: .75rem 1.25rem;
+  display: flex; align-items: center; gap: 8px;
+}
+.toolbar-dot { width: 10px; height: 10px; border-radius: 50%; }
+.td1 { background: #ff5f57; }
+.td2 { background: #ffbd2e; }
+.td3 { background: #28c840; }
+.toolbar-title {
+  margin-left: auto; margin-right: auto;
+  font-family: var(--mono); font-size: 12px; color: var(--text3);
+}
+
+/* ── UPLOAD ZONE ── */
+#upload-view { padding: 3rem 2rem; }
+.drop-zone {
+  border: 2px dashed var(--border2);
+  border-radius: var(--r2);
+  padding: 4rem 2rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all .2s;
+  position: relative;
+  background: var(--bg2);
+}
+.drop-zone:hover, .drop-zone.over {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+.drop-icon {
+  width: 64px; height: 64px; border-radius: 16px;
+  background: var(--accent-dim);
+  border: 1px solid rgba(79,124,255,0.25);
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 1.5rem; font-size: 28px;
+}
+.drop-zone h2 { font-size: 20px; font-weight: 500; margin-bottom: .5rem; letter-spacing: -0.02em; }
+.drop-zone p { color: var(--text2); font-size: 14px; margin-bottom: 1.5rem; }
+.drop-formats {
+  display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;
+}
+.fmt-badge {
+  background: var(--panel2); border: 1px solid var(--border2);
+  border-radius: 6px; padding: 3px 10px;
+  font-family: var(--mono); font-size: 11px; color: var(--text2);
+}
+.browse-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--accent); color: #fff;
+  border: none; border-radius: var(--r3); padding: 10px 22px;
+  font-size: 14px; font-weight: 500; cursor: pointer;
+  font-family: var(--font); margin-top: 1.5rem;
+  transition: all .15s;
+}
+.browse-btn:hover { filter: brightness(1.1); }
+.sample-row {
+  margin-top: 2rem; padding-top: 2rem;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+.sample-row p { font-size: 13px; color: var(--text3); margin-bottom: .75rem; }
+.sample-btn {
+  background: var(--panel2); border: 1px solid var(--border2);
+  color: var(--text2); border-radius: var(--r3); padding: 7px 16px;
+  font-size: 13px; cursor: pointer; font-family: var(--font);
+  transition: all .15s; margin: 3px;
+}
+.sample-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ── VIZ VIEW ── */
+#viz-view { display: none; }
+
+.viz-header {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  padding: .75rem 1.25rem;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.file-chip {
+  display: flex; align-items: center; gap: 7px;
+  background: var(--panel2); border: 1px solid var(--border2);
+  border-radius: 6px; padding: 5px 12px;
+  font-size: 13px; color: var(--text2);
+  font-family: var(--mono);
+}
+.file-chip span { color: var(--success); font-size: 16px; }
+.stat-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.stat-chip {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 6px; padding: 4px 10px;
+  font-size: 12px; color: var(--text2);
+}
+.stat-chip strong { color: var(--text); font-weight: 500; }
+.viz-reset {
+  margin-left: auto;
+  background: transparent; border: 1px solid var(--border2);
+  color: var(--text2); border-radius: var(--r3); padding: 6px 14px;
+  font-size: 13px; cursor: pointer; font-family: var(--font);
+  display: flex; align-items: center; gap: 5px; transition: all .15s;
+}
+.viz-reset:hover { border-color: var(--danger); color: var(--danger); }
+
+.viz-body { display: grid; grid-template-columns: 260px 1fr; min-height: 560px; }
+.viz-sidebar {
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  padding: 1.25rem; display: flex; flex-direction: column; gap: 1.25rem;
+}
+.sidebar-section h4 {
+  font-size: 11px; font-weight: 500; color: var(--text3);
+  text-transform: uppercase; letter-spacing: .07em;
+  margin-bottom: .6rem;
+}
+label.field-lbl {
+  display: block; font-size: 12px; color: var(--text2); margin-bottom: 5px;
+}
+select, input[type=text], input[type=search] {
+  width: 100%; padding: 8px 10px;
+  background: var(--panel2); border: 1px solid var(--border2);
+  border-radius: var(--r); color: var(--text); font-size: 13px;
+  font-family: var(--font); transition: border-color .15s; appearance: none;
+}
+select { cursor: pointer; }
+select:focus, input:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(79,124,255,0.15);
+}
+
+.chart-type-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+}
+.ct-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 10px 8px; border-radius: var(--r);
+  background: var(--panel2); border: 1px solid var(--border);
+  cursor: pointer; font-size: 11px; color: var(--text2);
+  transition: all .15s; font-family: var(--font);
+}
+.ct-btn:hover { border-color: var(--border2); color: var(--text); }
+.ct-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+.ct-btn .ct-icon { font-size: 22px; }
+
+.col-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.col-tag {
+  display: flex; align-items: center; gap: 4px;
+  padding: 4px 10px; border-radius: 20px; font-size: 12px;
+  background: var(--panel2); border: 1px solid var(--border);
+  cursor: pointer; color: var(--text2); transition: all .15s;
+}
+.col-tag:hover { border-color: var(--border2); }
+.col-tag.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+.col-tag .tag-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+/* Main canvas */
+.viz-main { display: flex; flex-direction: column; }
+.viz-tabs {
+  display: flex; border-bottom: 1px solid var(--border);
+  padding: 0 1.25rem; gap: 0;
+  background: var(--bg2);
+}
+.viz-tab {
+  padding: 12px 16px; font-size: 13px; color: var(--text2);
+  cursor: pointer; border-bottom: 2px solid transparent;
+  transition: all .15s; display: flex; align-items: center; gap: 6px;
+  margin-bottom: -1px;
+}
+.viz-tab:hover { color: var(--text); }
+.viz-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.viz-tab-icon { font-size: 15px; }
+
+.chart-area { padding: 1.25rem; flex: 1; }
+.chart-legend {
+  display: flex; flex-wrap: wrap; gap: 12px;
+  margin-bottom: 12px; padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+.legend-swatch { width: 10px; height: 10px; border-radius: 2px; }
+.chart-canvas-wrap {
+  position: relative; width: 100%; height: 340px;
+}
+canvas#main-chart { border-radius: var(--r); }
+
+/* Table area */
+.table-area { padding: 1.25rem; flex: 1; overflow: auto; }
+.table-toolbar {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 1rem;
+}
+.search-wrap {
+  position: relative; flex: 1; max-width: 300px;
+}
+.search-wrap input {
+  padding-left: 32px;
+}
+.search-icon {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+  color: var(--text3); font-size: 14px; pointer-events: none;
+}
+.table-count { font-size: 12px; color: var(--text3); margin-left: auto; }
+.data-table-wrap {
+  overflow-x: auto; border-radius: var(--r);
+  border: 1px solid var(--border);
+}
+table { width: 100%; border-collapse: collapse; }
+thead tr { background: var(--bg2); position: sticky; top: 0; }
+th {
+  padding: 9px 14px; text-align: left;
+  font-size: 11px; font-weight: 500; color: var(--text3);
+  letter-spacing: .05em; text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+td {
+  padding: 9px 14px; font-size: 13px; color: var(--text2);
+  border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover td { background: rgba(255,255,255,.02); color: var(--text); }
+td.num { font-family: var(--mono); color: var(--accent); }
+
+/* Export toolbar */
+.export-bar {
+  background: var(--bg2); border-top: 1px solid var(--border);
+  padding: .75rem 1.25rem; display: flex; align-items: center; gap: 8px;
+  flex-wrap: wrap;
+}
+.exp-label { font-size: 12px; color: var(--text3); margin-right: 4px; }
+.exp-btn {
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 16px; border-radius: var(--r3);
+  font-size: 13px; font-weight: 500; cursor: pointer;
+  font-family: var(--font); border: 1px solid var(--border2);
+  background: var(--panel2); color: var(--text2); transition: all .15s;
+}
+.exp-btn:hover { border-color: var(--border2); color: var(--text); }
+.exp-btn.pdf { background: rgba(239,68,68,.1); border-color: rgba(239,68,68,.3); color: #f87171; }
+.exp-btn.pdf:hover { background: rgba(239,68,68,.18); }
+.exp-btn.png { background: rgba(34,201,124,.1); border-color: rgba(34,201,124,.3); color: #4ade80; }
+.exp-btn.png:hover { background: rgba(34,201,124,.18); }
+.exp-btn.csv { background: rgba(245,158,11,.1); border-color: rgba(245,158,11,.3); color: #fbbf24; }
+.exp-btn.csv:hover { background: rgba(245,158,11,.18); }
+.exp-btn svg { width: 15px; height: 15px; }
+
+/* ── TOAST ── */
+#toast {
+  position: fixed; bottom: 2rem; right: 2rem; z-index: 9999;
+  background: var(--panel); border: 1px solid var(--border2);
+  border-radius: var(--r); padding: .65rem 1.1rem;
+  font-size: 13px; color: var(--text);
+  box-shadow: var(--shadow); opacity: 0; pointer-events: none;
+  transition: opacity .2s, transform .2s; transform: translateY(8px);
+  display: flex; align-items: center; gap: 8px;
+}
+#toast.show { opacity: 1; transform: translateY(0); }
+#toast.success .t-icon { color: var(--success); }
+#toast.warn .t-icon { color: var(--warn); }
+
+/* ── HOW IT WORKS ── */
+.how-section {
+  max-width: 900px; margin: 0 auto; padding: 5rem 2rem;
+  text-align: center;
+}
+.how-section h2 {
+  font-size: 2rem; font-weight: 600; letter-spacing: -0.03em;
+  margin-bottom: .6rem;
+}
+.how-section .sub { color: var(--text2); margin-bottom: 3rem; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; text-align: left; }
+.step-card {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--r2); padding: 1.5rem;
+  position: relative; overflow: hidden;
+}
+.step-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+}
+.step-num {
+  font-family: var(--mono); font-size: 11px; color: var(--accent);
+  letter-spacing: .08em; margin-bottom: .75rem; display: block;
+}
+.step-card h3 { font-size: 15px; font-weight: 500; margin-bottom: .4rem; letter-spacing: -0.01em; }
+.step-card p { font-size: 13px; color: var(--text2); line-height: 1.6; }
+
+/* ── FOOTER ── */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 1.75rem 2rem;
+  text-align: center; font-size: 13px; color: var(--text3);
+}
+footer a { color: var(--text2); text-decoration: none; }
+footer a:hover { color: var(--accent); }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 768px) {
+  .viz-body { grid-template-columns: 1fr; }
+  .viz-sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+  .chart-type-grid { grid-template-columns: repeat(3, 1fr); }
+  nav .nav-pill { display: none; }
+  .feat { min-width: 140px; }
+  .chart-canvas-wrap { height: 260px; }
+}
+@media (max-width: 500px) {
+  .hero h1 { font-size: 1.8rem; }
+  .features { display: none; }
+  .viz-body { min-height: unset; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a class="nav-logo" href="#">
+    <span class="dot"></span>
+    DataLens
+  </a>
+  <div class="nav-pill">
+    <button class="nav-btn active" onclick="scrollTo({top:0,behavior:'smooth'})">Home</button>
+    <button class="nav-btn" onclick="document.getElementById('app-section').scrollIntoView({behavior:'smooth'})">App</button>
+    <button class="nav-btn" onclick="document.getElementById('how-section').scrollIntoView({behavior:'smooth'})">Guide</button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge">✦ Free &amp; instant — no signup</div>
+  <h1>Turn spreadsheets<br>into insights</h1>
+  <p>Upload any CSV or Excel file and instantly explore your data with interactive charts, smart filtering, and one-click exports.</p>
+  <button class="hero-cta" onclick="document.getElementById('app-section').scrollIntoView({behavior:'smooth'})">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    Upload a file
+  </button>
+</section>
+
+<!-- FEATURES STRIP -->
+<div class="features">
+  <div class="feat"><span class="feat-icon">📊</span> 5 chart types</div>
+  <div class="feat"><span class="feat-icon">🔍</span> Live search &amp; filter</div>
+  <div class="feat"><span class="feat-icon">📄</span> Export to PDF</div>
+  <div class="feat"><span class="feat-icon">🖼</span> Download PNG</div>
+  <div class="feat"><span class="feat-icon">📁</span> CSV &amp; Excel</div>
+  <div class="feat"><span class="feat-icon">🔒</span> Runs in your browser</div>
+</div>
+
+<!-- APP -->
+<section id="app-section">
+  <div class="app-wrap">
+    <div class="app-toolbar">
+      <div class="toolbar-dot td1"></div>
+      <div class="toolbar-dot td2"></div>
+      <div class="toolbar-dot td3"></div>
+      <span class="toolbar-title">datalens — visualizer</span>
+    </div>
+
+    <!-- UPLOAD VIEW -->
+    <div id="upload-view">
+      <div class="drop-zone" id="drop-zone">
+        <div class="drop-icon">📂</div>
+        <h2>Drop your file here</h2>
+        <p>Drag and drop a CSV or Excel file to get started instantly</p>
+        <div class="drop-formats">
+          <span class="fmt-badge">.csv</span>
+          <span class="fmt-badge">.xlsx</span>
+          <span class="fmt-badge">.xls</span>
+        </div>
+        <button class="browse-btn" onclick="document.getElementById('file-input').click()">
+          Browse files
+        </button>
+        <input type="file" id="file-input" accept=".csv,.xlsx,.xls" style="display:none">
+      </div>
+
+      <div class="sample-row">
+        <p>No file? Try a sample dataset</p>
+        <button class="sample-btn" onclick="loadSample('sales')">📈 Monthly sales</button>
+        <button class="sample-btn" onclick="loadSample('population')">🌍 Population data</button>
+        <button class="sample-btn" onclick="loadSample('weather')">🌤 Weather stats</button>
+      </div>
+    </div>
+
+    <!-- VIZ VIEW -->
+    <div id="viz-view">
+      <div class="viz-header">
+        <div class="file-chip">
+          <span>✓</span>
+          <span id="fname-lbl">file.csv</span>
+        </div>
+        <div class="stat-chips" id="stat-chips"></div>
+        <button class="viz-reset" onclick="resetApp()">
+          ✕ New file
+        </button>
+      </div>
+
+      <div class="viz-body">
+        <!-- SIDEBAR -->
+        <aside class="viz-sidebar">
+          <div class="sidebar-section">
+            <h4>Chart type</h4>
+            <div class="chart-type-grid" id="ct-grid">
+              <button class="ct-btn active" data-type="bar" onclick="setChartType('bar',this)"><span class="ct-icon">▬</span>Bar</button>
+              <button class="ct-btn" data-type="line" onclick="setChartType('line',this)"><span class="ct-icon">📈</span>Line</button>
+              <button class="ct-btn" data-type="pie" onclick="setChartType('pie',this)"><span class="ct-icon">🥧</span>Pie</button>
+              <button class="ct-btn" data-type="doughnut" onclick="setChartType('doughnut',this)"><span class="ct-icon">⭕</span>Doughnut</button>
+              <button class="ct-btn" data-type="scatter" onclick="setChartType('scatter',this)"><span class="ct-icon">✦</span>Scatter</button>
+              <button class="ct-btn" data-type="radar" onclick="setChartType('radar',this)"><span class="ct-icon">🕸</span>Radar</button>
+            </div>
+          </div>
+
+          <div class="sidebar-section">
+            <h4>Axes</h4>
+            <label class="field-lbl">X axis — label / category</label>
+            <select id="x-col" onchange="renderChart()"></select>
+            <br><br>
+            <label class="field-lbl">Y axis — numeric value</label>
+            <select id="y-col" onchange="syncYTags()"></select>
+          </div>
+
+          <div class="sidebar-section">
+            <h4>Y columns — multi-select</h4>
+            <div class="col-tags" id="y-tags"></div>
+          </div>
+
+          <div class="sidebar-section" style="margin-top:auto">
+            <h4>Filter data</h4>
+            <input type="search" id="search-input" placeholder="Search rows…" oninput="applySearch(this.value)">
+          </div>
+        </aside>
+
+        <!-- MAIN -->
+        <div class="viz-main">
+          <div class="viz-tabs">
+            <div class="viz-tab active" data-tab="chart" onclick="switchTab('chart',this)">
+              <span class="viz-tab-icon">📊</span> Chart
+            </div>
+            <div class="viz-tab" data-tab="table" onclick="switchTab('table',this)">
+              <span class="viz-tab-icon">📋</span> Table
+            </div>
+          </div>
+
+          <div id="panel-chart" class="chart-area">
+            <div class="chart-legend" id="chart-legend"></div>
+            <div class="chart-canvas-wrap">
+              <canvas id="main-chart" role="img" aria-label="Interactive data chart"></canvas>
+            </div>
+          </div>
+
+          <div id="panel-table" class="table-area" style="display:none">
+            <div class="table-toolbar">
+              <div class="search-wrap">
+                <span class="search-icon">🔍</span>
+                <input type="search" id="tbl-search" placeholder="Filter table…" oninput="applySearch(this.value)">
+              </div>
+              <span class="table-count" id="tbl-count"></span>
+            </div>
+            <div class="data-table-wrap" id="tbl-wrap"></div>
+          </div>
+
+          <div class="export-bar">
+            <span class="exp-label">Export</span>
+            <button class="exp-btn pdf" onclick="exportPDF()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              Download PDF
+            </button>
+            <button class="exp-btn png" onclick="exportPNG()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              Download PNG
+            </button>
+            <button class="exp-btn csv" onclick="exportCSV()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Export CSV
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how-section" class="how-section">
+  <h2>How it works</h2>
+  <p class="sub">Three steps from file to insight. Everything stays in your browser — your data never leaves your device.</p>
+  <div class="steps">
+    <div class="step-card">
+      <span class="step-num">STEP 01</span>
+      <h3>Upload your file</h3>
+      <p>Drag and drop or browse for any .csv, .xlsx, or .xls file. Headers are auto-detected.</p>
+    </div>
+    <div class="step-card">
+      <span class="step-num">STEP 02</span>
+      <h3>Pick your chart</h3>
+      <p>Choose axes from the dropdowns, select a chart type, and toggle multiple Y-axis columns for comparison.</p>
+    </div>
+    <div class="step-card">
+      <span class="step-num">STEP 03</span>
+      <h3>Export results</h3>
+      <p>Download a formatted PDF report, a PNG image of the chart, or an export of your filtered data as CSV.</p>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <p>DataLens — built entirely in your browser. Your data stays on your device. &nbsp;·&nbsp; <a href="#">Privacy</a></p>
+</footer>
+
+<div id="toast"><span class="t-icon">✓</span> <span id="toast-msg">Done</span></div>
+
+<script>
+const COLORS = [
+  '#4f7cff','#22c97c','#f59e0b','#ef4444','#a855f7',
+  '#06b6d4','#f97316','#ec4899','#84cc16','#8b5cf6'
+];
+
+let allData = [], headers = [], filteredData = [], activeChart = null, activeYCols = [], activeChartType = 'bar';
+
+// ── TOAST ──
+function toast(msg, type='success') {
+  const el = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  el.className = `show ${type}`;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+// ── FILE HANDLING ──
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('over'); handleFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+
+function handleFile(file) {
+  if (!file) return;
+  const name = file.name.toLowerCase();
+  if (name.endsWith('.csv')) {
+    const r = new FileReader();
+    r.onload = e => {
+      const res = Papa.parse(e.target.result, { header: true, skipEmptyLines: true, dynamicTyping: true });
+      loadData(res.data, res.meta.fields, file.name);
+    };
+    r.readAsText(file);
+  } else if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
+    const r = new FileReader();
+    r.onload = e => {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      loadData(json, json.length ? Object.keys(json[0]) : [], file.name);
+    };
+    r.readAsArrayBuffer(file);
+  } else {
+    toast('Please upload a .csv, .xlsx, or .xls file', 'warn');
+  }
+}
+
+// ── SAMPLE DATA ──
+const SAMPLES = {
+  sales: {
+    name: 'monthly-sales.csv',
+    headers: ['Month','Revenue','Expenses','Profit','Units'],
+    rows: [
+      ['Jan',42000,28000,14000,320],['Feb',38000,25000,13000,290],['Mar',51000,31000,20000,410],
+      ['Apr',47000,29000,18000,370],['May',55000,33000,22000,445],['Jun',62000,36000,26000,510],
+      ['Jul',58000,34000,24000,480],['Aug',64000,37000,27000,525],['Sep',71000,40000,31000,590],
+      ['Oct',68000,39000,29000,560],['Nov',75000,42000,33000,620],['Dec',89000,48000,41000,730]
+    ]
+  },
+  population: {
+    name: 'population-data.csv',
+    headers: ['Country','Population','Area_km2','GDP_billions','Life_Expectancy'],
+    rows: [
+      ['USA',331000000,9834000,22996,78.9],['China',1412000000,9597000,17734,77.1],
+      ['India',1380000000,3287000,3176,69.7],['Brazil',213000000,8516000,1830,75.9],
+      ['Russia',144000000,17098000,1829,72.6],['Germany',84000000,357000,4300,81.2],
+      ['Japan',126000000,378000,5103,84.3],['UK',68000000,244000,3131,81.0],
+      ['France',67000000,551000,2938,82.4],['Australia',26000000,7692000,1610,83.4]
+    ]
+  },
+  weather: {
+    name: 'weather-stats.csv',
+    headers: ['Month','Avg_Temp_C','Rainfall_mm','Humidity_pct','Sunny_Days'],
+    rows: [
+      ['Jan',2,48,82,8],['Feb',4,36,78,10],['Mar',8,42,72,13],
+      ['Apr',12,52,68,15],['May',16,55,64,18],['Jun',21,48,60,22],
+      ['Jul',24,38,58,26],['Aug',23,44,60,24],['Sep',19,52,65,20],
+      ['Oct',13,60,72,15],['Nov',7,56,79,9],['Dec',3,50,84,7]
+    ]
+  }
+};
+
+function loadSample(key) {
+  const s = SAMPLES[key];
+  const data = s.rows.map(r => Object.fromEntries(s.headers.map((h, i) => [h, r[i]])));
+  loadData(data, s.headers, s.name);
+  toast(`Loaded: ${s.name}`);
+}
+
+// ── LOAD DATA ──
+function loadData(data, hdrs, fname) {
+  allData = data; headers = hdrs; filteredData = data;
+  document.getElementById('fname-lbl').textContent = fname;
+  const numCols = headers.filter(h => data.some(r => typeof r[h] === 'number')).length;
+  document.getElementById('stat-chips').innerHTML = `
+    <div class="stat-chip"><strong>${data.length.toLocaleString()}</strong> rows</div>
+    <div class="stat-chip"><strong>${headers.length}</strong> columns</div>
+    <div class="stat-chip"><strong>${numCols}</strong> numeric</div>
+  `;
+  document.getElementById('upload-view').style.display = 'none';
+  document.getElementById('viz-view').style.display = 'block';
+  setupControls();
+  buildTable();
+  renderChart();
+  document.getElementById('app-section').scrollIntoView({ behavior: 'smooth' });
+  toast(`Loaded ${data.length.toLocaleString()} rows successfully`);
+}
+
+function resetApp() {
+  allData = []; headers = []; filteredData = []; activeYCols = [];
+  if (activeChart) { activeChart.destroy(); activeChart = null; }
+  document.getElementById('upload-view').style.display = 'block';
+  document.getElementById('viz-view').style.display = 'none';
+  fileInput.value = '';
+}
+
+// ── CONTROLS ──
+function setupControls() {
+  const numCols = headers.filter(h => allData.some(r => typeof r[h] === 'number'));
+  const xSel = document.getElementById('x-col');
+  const ySel = document.getElementById('y-col');
+  xSel.innerHTML = headers.map(h => `<option value="${h}">${h}</option>`).join('');
+  ySel.innerHTML = numCols.map(h => `<option value="${h}">${h}</option>`).join('');
+  activeYCols = numCols.slice(0, 1);
+  renderYTags(numCols);
+}
+
+function renderYTags(numCols) {
+  const wrap = document.getElementById('y-tags');
+  wrap.innerHTML = numCols.map((col, i) => `
+    <div class="col-tag ${activeYCols.includes(col) ? 'active' : ''}" onclick="toggleYCol('${col}',this)" style="--c:${COLORS[i % COLORS.length]}">
+      <span class="tag-dot" style="background:${COLORS[i % COLORS.length]}"></span>${col}
+    </div>`).join('');
+}
+
+function syncYTags() {
+  const col = document.getElementById('y-col').value;
+  if (!activeYCols.includes(col)) { activeYCols = [col]; document.querySelectorAll('.col-tag').forEach(t => { t.classList.toggle('active', t.textContent.trim() === col); }); }
+  renderChart();
+}
+
+function toggleYCol(col, el) {
+  if (activeYCols.includes(col)) {
+    if (activeYCols.length === 1) return;
+    activeYCols = activeYCols.filter(c => c !== col);
+    el.classList.remove('active');
+  } else {
+    activeYCols.push(col);
+    el.classList.add('active');
+  }
+  renderChart();
+}
+
+function setChartType(type, btn) {
+  activeChartType = type;
+  document.querySelectorAll('.ct-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderChart();
+}
+
+// ── CHART ──
+function renderChart() {
+  const x = document.getElementById('x-col').value;
+  const type = activeChartType;
+  const isPie = type === 'pie' || type === 'doughnut';
+  const isScatter = type === 'scatter';
+  const isRadar = type === 'radar';
+  const maxRows = 200;
+  const data = filteredData.slice(0, maxRows);
+  const labels = data.map(r => { const v = r[x]; return v === null || v === undefined ? '' : String(v); });
+
+  let datasets;
+  if (isScatter) {
+    datasets = activeYCols.map((col, i) => ({
+      label: col,
+      data: data.map((r, j) => ({ x: j, y: +r[col] || 0 })),
+      backgroundColor: COLORS[i % COLORS.length] + 'BB',
+      borderColor: COLORS[i % COLORS.length],
+      borderWidth: 1, pointRadius: 5
+    }));
+  } else if (isPie) {
+    datasets = [{
+      data: data.map(r => +r[activeYCols[0]] || 0),
+      backgroundColor: COLORS.map(c => c + 'CC'),
+      borderColor: COLORS.map(c => c + '44'),
+      borderWidth: 1
+    }];
+  } else {
+    datasets = activeYCols.map((col, i) => ({
+      label: col,
+      data: data.map(r => +r[col] || 0),
+      backgroundColor: type === 'line' ? COLORS[i % COLORS.length] + '22' : COLORS[i % COLORS.length] + 'CC',
+      borderColor: COLORS[i % COLORS.length],
+      borderWidth: type === 'bar' ? 0 : 2,
+      fill: type === 'line', tension: 0.4,
+      pointRadius: type === 'line' ? 3 : 4,
+      pointHoverRadius: 6
+    }));
+  }
+
+  const legend = document.getElementById('chart-legend');
+  legend.innerHTML = (isPie ? labels : activeYCols).slice(0, 8).map((col, i) =>
+    `<div class="legend-item"><span class="legend-swatch" style="background:${COLORS[i % COLORS.length]}"></span>${col}</div>`
+  ).join('');
+
+  if (activeChart) activeChart.destroy();
+  const ctx = document.getElementById('main-chart').getContext('2d');
+  const gridColor = 'rgba(255,255,255,0.06)';
+  const tickColor = '#5a5f72';
+
+  activeChart = new Chart(ctx, {
+    type,
+    data: { labels: isPie || isScatter ? labels : labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      animation: { duration: 400 },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1e2130', borderColor: 'rgba(255,255,255,0.1)', borderWidth: 1,
+          titleColor: '#e8eaf0', bodyColor: '#8b90a4', padding: 10,
+          callbacks: {
+            label: ctx => {
+              const v = ctx.parsed.y !== undefined ? ctx.parsed.y : ctx.parsed;
+              return ` ${ctx.dataset.label || ''}: ${(+v).toLocaleString()}`;
+            }
+          }
+        }
+      },
+      scales: (isPie || isRadar) ? (isRadar ? {
+        r: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 }, backdropColor: 'transparent' }, pointLabels: { color: tickColor, font: { size: 11 } } }
+      } : {}) : {
+        x: {
+          grid: { color: gridColor },
+          ticks: { color: tickColor, font: { size: 11 }, maxRotation: 45, autoSkip: true, maxTicksLimit: 16 },
+          border: { color: 'rgba(255,255,255,0.08)' }
+        },
+        y: {
+          grid: { color: gridColor },
+          ticks: { color: tickColor, font: { size: 11 }, callback: v => v.toLocaleString() },
+          border: { color: 'rgba(255,255,255,0.08)' }
+        }
+      }
+    }
+  });
+}
+
+// ── TABLE ──
+function buildTable() {
+  const data = filteredData.slice(0, 500);
+  document.getElementById('tbl-count').textContent = `${data.length.toLocaleString()} of ${filteredData.length.toLocaleString()} rows`;
+  if (!data.length) { document.getElementById('tbl-wrap').innerHTML = '<p style="padding:2rem;color:#5a5f72;text-align:center">No data to show</p>'; return; }
+  const numCols = new Set(headers.filter(h => data.some(r => typeof r[h] === 'number')));
+  let html = `<table><thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>`;
+  html += data.map(r => `<tr>${headers.map(h => {
+    const v = r[h] === null || r[h] === undefined ? '' : r[h];
+    return `<td class="${numCols.has(h) ? 'num' : ''}">${v}</td>`;
+  }).join('')}</tr>`).join('');
+  html += '</tbody></table>';
+  document.getElementById('tbl-wrap').innerHTML = html;
+}
+
+function applySearch(q) {
+  document.getElementById('search-input').value = q;
+  document.getElementById('tbl-search').value = q;
+  const lower = q.toLowerCase();
+  filteredData = lower ? allData.filter(r => headers.some(h => String(r[h] || '').toLowerCase().includes(lower))) : allData;
+  buildTable();
+  renderChart();
+}
+
+// ── TABS ──
+function switchTab(tab, el) {
+  document.querySelectorAll('.viz-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('panel-chart').style.display = tab === 'chart' ? 'flex' : 'none';
+  document.getElementById('panel-chart').style.flexDirection = 'column';
+  document.getElementById('panel-table').style.display = tab === 'table' ? 'flex' : 'none';
+  document.getElementById('panel-table').style.flexDirection = 'column';
+}
+
+// ── EXPORTS ──
+async function exportPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const fname = document.getElementById('fname-lbl').textContent;
+
+  doc.setFillColor(13, 15, 20);
+  doc.rect(0, 0, 297, 210, 'F');
+
+  doc.setFillColor(30, 33, 48);
+  doc.roundedRect(10, 10, 277, 48, 3, 3, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(22);
+  doc.setTextColor(232, 234, 240);
+  doc.text('DataLens Report', 20, 28);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(139, 144, 164);
+  doc.text(`Source: ${fname}`, 20, 37);
+  doc.text(`Generated: ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`, 20, 44);
+  doc.text(`Rows: ${filteredData.length.toLocaleString()}  ·  Columns: ${headers.length}`, 20, 51);
+
+  if (activeChart) {
+    const img = document.getElementById('main-chart').toDataURL('image/png', 1.0);
+    doc.setFillColor(30, 33, 48);
+    doc.roundedRect(10, 65, 277, 130, 3, 3, 'F');
+    doc.addImage(img, 'PNG', 14, 68, 269, 124);
+  }
+
+  doc.setFontSize(8);
+  doc.setTextColor(90, 95, 114);
+  doc.text('DataLens — your data stays in your browser', 10, 205);
+  doc.text(`Page 1`, 280, 205, { align: 'right' });
+
+  doc.save('datalens-report.pdf');
+  toast('PDF downloaded');
+}
+
+function exportPNG() {
+  if (!activeChart) return toast('No chart to export', 'warn');
+  const canvas = document.getElementById('main-chart');
+  const link = document.createElement('a');
+  link.download = 'datalens-chart.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  toast('PNG downloaded');
+}
+
+function exportCSV() {
+  const rows = [
+    headers.join(','),
+    ...filteredData.map(r => headers.map(h => {
+      const v = r[h] === null || r[h] === undefined ? '' : r[h];
+      return typeof v === 'string' && v.includes(',') ? `"${v}"` : v;
+    }).join(','))
+  ];
+  const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'datalens-export.csv';
+  a.click();
+  toast(`Exported ${filteredData.length.toLocaleString()} rows as CSV`);
+}
+</script>
+</body>
+</html>
